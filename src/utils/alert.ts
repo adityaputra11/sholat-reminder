@@ -1,3 +1,4 @@
+import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { fetchRandomQuote } from "../api/quote.api";
 import { getIsShowCityName, getSettings } from "../config/db";
@@ -22,11 +23,11 @@ async function randomQuoteFromApi(): Promise<Quote> {
 }
 
 export function formatCityLabel(lokasi?: string): string {
-  if (!lokasi) {return "";}
+  if (!lokasi) {
+    return "";
+  }
   const cleaned = lokasi.trim().replace(/^KOTA\s+/i, "");
-  return cleaned
-    .toLowerCase()
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return cleaned.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 function escapeHtml(text: string): string {
@@ -38,7 +39,13 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function createNonce(): string {
+  return crypto.randomBytes(16).toString("base64");
+}
+
 function renderMizanEditorialHtml(
+  cspSource: string,
+  nonce: string,
   sholatName: string,
   sholatTime: string,
   quote: Quote
@@ -53,18 +60,20 @@ function renderMizanEditorialHtml(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+  <title>Waktu Sholat ${safeName} — Mizan</title>
+  <style nonce="${nonce}">
     :root {
       color-scheme: light dark;
       --paper: light-dark(#F7F5F0, #161513);
       --surface: light-dark(#EFECE5, #1F1D1A);
       --ink: light-dark(#1C1B18, #F2EFE9);
-      --ink-secondary: light-dark(#58554E, #B5B0A5);
-      --ink-muted: light-dark(#7C786F, #8F8A7F);
-      --olive: light-dark(#2D4739, #7BA890);
+      --ink-secondary: light-dark(#4F4C46, #C4BFB4);
+      --ink-muted: light-dark(#5F5B53, #A8A399);
+      --olive: light-dark(#2D4739, #84B39A);
       --on-olive: light-dark(#F7F5F0, #161513);
-      --clay: light-dark(#8C5A3C, #C88D69);
-      --hairline: light-dark(#E2DDD3, #2E2C27);
+      --clay: light-dark(#7A4D32, #D49A76);
+      --hairline: light-dark(#C9C2B5, #3A3731);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -78,6 +87,7 @@ function renderMizanEditorialHtml(
       background-color: var(--paper);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 16px;
       line-height: 1.65;
     }
 
@@ -85,7 +95,7 @@ function renderMizanEditorialHtml(
       width: min(540px, 100%);
       border: 1px solid var(--hairline);
       background-color: var(--paper);
-      padding: 2.5rem;
+      padding: clamp(1.75rem, 4vw, 2.5rem);
       border-radius: 2px;
     }
 
@@ -93,7 +103,7 @@ function renderMizanEditorialHtml(
       display: inline-flex;
       align-items: center;
       gap: 0.55rem;
-      font-size: 0.72rem;
+      font-size: 0.78rem;
       letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--clay);
@@ -103,7 +113,7 @@ function renderMizanEditorialHtml(
     h1 {
       font-family: Georgia, 'Times New Roman', serif;
       font-weight: 400;
-      font-size: 2.35rem;
+      font-size: clamp(2rem, 4vw, 2.45rem);
       line-height: 1.12;
       letter-spacing: -0.02em;
       color: var(--ink);
@@ -111,13 +121,13 @@ function renderMizanEditorialHtml(
     }
 
     .time-info {
-      font-size: 0.95rem;
+      font-size: 0.96rem;
       color: var(--ink-secondary);
       margin-bottom: 1.75rem;
     }
 
-    .quote-box {
-      border-left: 2px solid var(--olive);
+    blockquote.quote-box {
+      border-inline-start: 2px solid var(--olive);
       background-color: var(--surface);
       padding: 1.25rem 1.4rem;
       margin-bottom: 2rem;
@@ -147,16 +157,21 @@ function renderMizanEditorialHtml(
     }
 
     button {
-      font-family: inherit;
-      font-size: 0.85rem;
+      font: inherit;
+      font-size: 0.88rem;
       font-weight: 500;
-      padding: 0.65rem 1.15rem;
+      min-height: 44px;
+      padding: 0.6rem 1.2rem;
       border-radius: 2px;
       cursor: pointer;
       border: 1px solid var(--hairline);
       background: transparent;
       color: var(--ink);
-      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--olive);
+      outline-offset: 2px;
     }
 
     button:hover {
@@ -178,15 +193,42 @@ function renderMizanEditorialHtml(
       margin-top: 1.75rem;
       padding-top: 1rem;
       border-top: 1px solid var(--hairline);
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       color: var(--ink-muted);
       display: flex;
       justify-content: space-between;
+      gap: 1rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      button {
+        transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+      }
+      .card {
+        animation: fadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes fadeUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+    }
+
+    @media (forced-colors: active) {
+      .card, blockquote.quote-box, button {
+        border: 1px solid ButtonBorder;
+      }
+      button.primary {
+        background-color: Highlight;
+        color: HighlightText;
+      }
+      button:focus-visible {
+        outline: 2px solid Highlight;
+      }
     }
   </style>
 </head>
 <body>
-  <main class="card">
+  <main class="card" aria-labelledby="alert-title">
     <div class="eyebrow">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
         <rect x="6" y="6" width="12" height="12"></rect>
@@ -195,33 +237,42 @@ function renderMizanEditorialHtml(
       </svg>
       <span>Mizan &middot; Pengingat Sholat</span>
     </div>
-    <h1>Waktu Sholat ${safeName}</h1>
+    <h1 id="alert-title">Waktu Sholat ${safeName}</h1>
     <p class="time-info">Telah tiba pada pukul <strong>${safeTime}</strong>. Luangkan jeda sejenak dari layar.</p>
-    <div class="quote-box">
+    <blockquote class="quote-box">
       <p class="quote-text">&ldquo;${safeQuote}&rdquo;</p>
-      <div class="quote-author">&mdash; ${safeAuthor}</div>
-    </div>
+      <footer class="quote-author">&mdash; ${safeAuthor}</footer>
+    </blockquote>
     <div class="actions">
-      <button class="primary" onclick="send('done')">Sudah Sholat ✓</button>
-      <button onclick="send('snooze')">Tunda 5 Menit</button>
-      <button onclick="send('close')">Tutup</button>
+      <button type="button" class="primary" data-action="done" autofocus>Sudah Sholat ✓</button>
+      <button type="button" data-action="snooze">Tunda 5 Menit</button>
+      <button type="button" data-action="close">Tutup</button>
     </div>
-    <div class="footer-meta">
+    <footer class="footer-meta">
       <span>Sholat Reminder by Mizan</span>
       <span>mizans.xyz</span>
-    </div>
+    </footer>
   </main>
-  <script>
+  <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
-    function send(command) {
-      vscode.postMessage({ command });
-    }
+    document.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        vscode.postMessage({ command: btn.getAttribute('data-action') });
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        vscode.postMessage({ command: 'close' });
+      }
+    });
   </script>
 </body>
 </html>`;
 }
 
 function renderGlassmorphismHtml(
+  cspSource: string,
+  nonce: string,
   backgroundUri: vscode.Uri,
   sholatName: string,
   sholatTime: string,
@@ -236,75 +287,95 @@ function renderGlassmorphismHtml(
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource}; style-src ${cspSource} 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+  <title>Waktu Sholat ${safeName}</title>
+  <style nonce="${nonce}">
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       display: flex;
       justify-content: center;
       align-items: center;
-      height: 100vh;
-      margin: 0;
-      background-image: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.75)), url('${backgroundUri}');
+      min-height: 100vh;
+      padding: 1.5rem;
+      background-color: #111412;
+      background-image: linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.78)), url('${backgroundUri}');
       background-size: cover;
       background-position: center;
-      color: white;
+      color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       text-align: center;
-      overflow: hidden;
     }
     .container {
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(18, 22, 20, 0.72);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
-      padding: 40px;
-      border-radius: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      padding: 2.25rem;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
       max-width: 500px;
-      width: 90%;
+      width: 100%;
     }
-    h1 { font-size: 2.1em; font-weight: 700; margin: 0; color: #4ade80; }
-    .time-info { font-size: 1.05em; margin-top: 8px; opacity: 0.85; }
-    .quote-container {
-      margin: 28px 0;
-      padding: 24px;
-      background: rgba(0, 0, 0, 0.25);
-      border-radius: 16px;
+    h1 { font-size: 2rem; font-weight: 700; color: #4ade80; }
+    .time-info { font-size: 1rem; margin-top: 0.5rem; color: #e5e7eb; }
+    blockquote.quote-container {
+      margin: 1.75rem 0;
+      padding: 1.4rem;
+      background: rgba(0, 0, 0, 0.32);
+      border-radius: 14px;
       text-align: left;
-      border-left: 4px solid #4ade80;
+      border-inline-start: 4px solid #4ade80;
     }
-    q { font-size: 1.05em; font-style: italic; line-height: 1.6; display: block; margin-bottom: 12px; }
-    .author { font-size: 0.88em; font-weight: 600; color: #4ade80; text-align: right; display: block; }
-    .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+    .quote-text { font-size: 1.05rem; font-style: italic; line-height: 1.6; margin-bottom: 0.75rem; }
+    .author { font-size: 0.88rem; font-weight: 600; color: #86efac; text-align: right; display: block; }
+    .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.65rem; }
     button {
-      padding: 10px 22px;
-      font-size: 0.92em;
+      font: inherit;
+      font-size: 0.9rem;
+      min-height: 44px;
+      padding: 0.6rem 1.35rem;
       cursor: pointer;
       border-radius: 999px;
       font-weight: 600;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      background: rgba(255, 255, 255, 0.1);
-      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
     }
-    button.primary { background: #4ade80; border-color: #4ade80; color: #064e3b; }
+    button:focus-visible { outline: 2px solid #4ade80; outline-offset: 2px; }
+    button.primary { background: #4ade80; border-color: #4ade80; color: #052e16; }
+    @media (forced-colors: active) {
+      .container, blockquote.quote-container, button { border: 1px solid ButtonBorder; }
+      button.primary { background: Highlight; color: HighlightText; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>Waktu Sholat ${safeName}</h1>
-    <div class="time-info">Telah tiba pada pukul ${safeTime}</div>
-    <div class="quote-container">
-      <q>${safeQuote}</q>
-      <span class="author">— ${safeAuthor}</span>
-    </div>
+  <main class="container" aria-labelledby="alert-title">
+    <h1 id="alert-title">Waktu Sholat ${safeName}</h1>
+    <p class="time-info">Telah tiba pada pukul ${safeTime}</p>
+    <blockquote class="quote-container">
+      <p class="quote-text">&ldquo;${safeQuote}&rdquo;</p>
+      <footer class="author">&mdash; ${safeAuthor}</footer>
+    </blockquote>
     <div class="actions">
-      <button class="primary" onclick="send('done')">Sudah Sholat ✓</button>
-      <button onclick="send('snooze')">Tunda 5 Menit</button>
-      <button onclick="send('close')">Tutup</button>
+      <button type="button" class="primary" data-action="done" autofocus>Sudah Sholat ✓</button>
+      <button type="button" data-action="snooze">Tunda 5 Menit</button>
+      <button type="button" data-action="close">Tutup</button>
     </div>
-  </div>
-  <script>
+  </main>
+  <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
-    function send(command) { vscode.postMessage({ command }); }
+    document.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        vscode.postMessage({ command: btn.getAttribute('data-action') });
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        vscode.postMessage({ command: 'close' });
+      }
+    });
   </script>
 </body>
 </html>`;
@@ -327,26 +398,43 @@ export async function showFullScreenAlert(
   const backgroundUri = panel.webview.asWebviewUri(
     vscode.Uri.joinPath(context.extensionUri, "media", "background.jpg")
   );
+  const nonce = createNonce();
+  const cspSource = panel.webview.cspSource;
 
   const quote = await randomQuoteFromApi();
   let chosenAction: AlertCloseAction = "close";
 
   panel.webview.html =
     alertTheme === "glassmorphism"
-      ? renderGlassmorphismHtml(backgroundUri, sholatName, sholatTime, quote)
-      : renderMizanEditorialHtml(sholatName, sholatTime, quote);
+      ? renderGlassmorphismHtml(
+          cspSource,
+          nonce,
+          backgroundUri,
+          sholatName,
+          sholatTime,
+          quote
+        )
+      : renderMizanEditorialHtml(
+          cspSource,
+          nonce,
+          sholatName,
+          sholatTime,
+          quote
+        );
 
   context.subscriptions.push(
-    panel.webview.onDidReceiveMessage((message: { command?: AlertCloseAction }) => {
-      if (
-        message.command === "done" ||
-        message.command === "snooze" ||
-        message.command === "close"
-      ) {
-        chosenAction = message.command;
-        panel.dispose();
+    panel.webview.onDidReceiveMessage(
+      (message: { command?: AlertCloseAction }) => {
+        if (
+          message.command === "done" ||
+          message.command === "snooze" ||
+          message.command === "close"
+        ) {
+          chosenAction = message.command;
+          panel.dispose();
+        }
       }
-    })
+    )
   );
 
   panel.onDidDispose(
@@ -367,7 +455,9 @@ export function generatePrayerTooltip(
     ? `${PrayName.Dzuhur} (Jum'at)`
     : PrayName.Dzuhur;
   const city = formatCityLabel(lokasi);
-  const header = city ? `**Jadwal Sholat · ${city}**` : "**Jadwal Sholat Hari Ini**";
+  const header = city
+    ? `**Jadwal Sholat · ${city}**`
+    : "**Jadwal Sholat Hari Ini**";
 
   return new vscode.MarkdownString(
     `${header}\n\n` +
