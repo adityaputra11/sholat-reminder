@@ -64,12 +64,16 @@ export function getPrayerTimes(schedule: Schedule) {
 }
 
 /**
- * Parse a time string (HH:mm) into hours and minutes.
- * @param time - The time string in the format HH:mm
+ * Parse a time string (e.g. "05:12" or "05:12 (WIB)") into hours and minutes.
+ * @param time - The time string containing HH:mm
  * @returns An array containing hours and minutes as numbers
  */
 export function parseTime(time: string): [number, number] {
-  return time.split(":").map(Number) as [number, number];
+  const match = time.match(/(\d{1,2}):(\d{2})/);
+  if (!match) {
+    return [NaN, NaN];
+  }
+  return [Number(match[1]), Number(match[2])];
 }
 
 export function convertScheduleTimingToSchedule(

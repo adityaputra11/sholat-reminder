@@ -30,12 +30,13 @@ export async function setCityIDCommand(context: vscode.ExtensionContext) {
   });
 
   if (cityID) {
-    saveCityID(context, cityID);
+    await saveCityID(context, cityID.trim());
+    await setState(context, undefined);
+    await setCountry(context, undefined);
     vscode.window.showInformationMessage(
-      `City ID ${cityID} berhasil disimpan.`
+      `City ID ${cityID.trim()} berhasil disimpan.`
     );
-    const prayService = new PrayService(context);
-    await prayService.getSchedule(getToday());
+    await vscode.commands.executeCommand(Command.REFRESH);
   } else {
     vscode.window.showErrorMessage("City ID tidak valid.");
   }

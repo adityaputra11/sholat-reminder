@@ -46,6 +46,8 @@ export function activate(context: vscode.ExtensionContext) {
   let latestSchedule: Schedule | undefined;
   let activePrayerName: string | undefined;
   let inPrayerName: string | undefined;
+  let loadedDate: string = getToday();
+  let syncToken = 0;
 
   const prayerTreeDataProvider = new PrayerTreeDataProvider();
   vscode.window.registerTreeDataProvider(
@@ -267,10 +269,15 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   async function getSholatTime(date: string) {
+    const token = ++syncToken;
     try {
       const service = new PrayService(context);
       const schedule = await service.getSchedule(date);
+      if (token !== syncToken) {
+        return;
+      }
       latestSchedule = schedule;
+      loadedDate = date;
 
       const lokasi = getCityName(context);
       const nowDateTime = new Date();
@@ -284,6 +291,9 @@ export function activate(context: vscode.ExtensionContext) {
       for (let i = prayTime.length - 1; i >= 0; i--) {
         const sholat = prayTime[i];
         const [hours, minutes] = parseTime(sholat.time);
+        if (Number.isNaN(hours) || Number.isNaN(minutes)) {
+          continue;
+        }
         const prayTimeDate = new Date();
         prayTimeDate.setHours(hours, minutes, 0, 0);
         const elapsedMs = nowDateTime.getTime() - prayTimeDate.getTime();
@@ -295,6 +305,9 @@ export function activate(context: vscode.ExtensionContext) {
 
       for (const sholat of prayTime) {
         const [hours, minutes] = parseTime(sholat.time);
+        if (Number.isNaN(hours) || Number.isNaN(minutes)) {
+          continue;
+        }
         const prayTimeDate = new Date();
         prayTimeDate.setHours(hours, minutes, 0, 0);
 
@@ -311,10 +324,22 @@ export function activate(context: vscode.ExtensionContext) {
           return;
         }
         if (nowDateTime >= prayTimeDate && sholat.name === PrayName.Isya) {
+          const [tomorrowDate, tomorrowDateStr] = getTomorrowDate();
+          let tomorrowSchedule = schedule;
+          try {
+            const fetchedTomorrow = await service.getSchedule(tomorrowDateStr);
+            if (token !== syncToken) {
+              return;
+            }
+            tomorrowSchedule = fetchedTomorrow;
+          } catch {
+            // Fallback to today's schedule if fetching tomorrow's schedule fails
+          }
           activePrayerName = PrayName.Subuh;
           refreshSidebar();
           handleTomorrowCountdown(
-            getTomorrowDate()[0],
+            tomorrowDate,
+            tomorrowSchedule,
             schedule,
             statusBar,
             lokasi
@@ -323,6 +348,9 @@ export function activate(context: vscode.ExtensionContext) {
         }
       }
     } catch (error) {
+      if (token !== syncToken) {
+        return;
+      }
       statusBar.text = "$(warning) Jadwal sholat gagal dimuat";
       console.error(error);
     }
@@ -399,9 +427,26 @@ export function activate(context: vscode.ExtensionContext) {
     const reminderMinutes = getReminderBeforePray(context);
 
     const tick = async () => {
+      if (getToday() !== loadedDate) {
+        if (activeInterval) {
+          clearInterval(activeInterval);
+        }
+        getSholatTime(getToday());
+        return;
+      }
+
       const now = new Date();
       const remainingTime = prayTimeDate.getTime() - now.getTime();
       const remainingMinutes = Math.ceil(remainingTime / (1000 * 60));
+
+      // Guard against laptop sleep/hibernate: if > 1 minute overdue, re-sync without stale alert
+      if (remainingTime < -60 * 1000) {
+        if (activeInterval) {
+          clearInterval(activeInterval);
+        }
+        getSholatTime(getToday());
+        return;
+      }
 
       if (
         reminderMinutes > 0 &&
@@ -419,7 +464,9 @@ export function activate(context: vscode.ExtensionContext) {
       }
 
       if (remainingTime <= 0) {
-        if (activeInterval) {clearInterval(activeInterval);}
+        if (activeInterval) {
+          clearInterval(activeInterval);
+        }
         await triggerPrayerAlert(sholat.name, sholat.time);
       } else {
         updateStatusBarForCurrentTick(
@@ -440,21 +487,38 @@ export function activate(context: vscode.ExtensionContext) {
   async function handleTomorrowCountdown(
     tomorrowDate: Date,
     tomorrowSchedule: Schedule,
+    todaySchedule: Schedule,
     bar: vscode.StatusBarItem,
     lokasi: string | undefined
   ) {
-    if (activeInterval) {clearInterval(activeInterval);}
+    if (activeInterval) {
+      clearInterval(activeInterval);
+    }
     let reminderShown = false;
     const reminderMinutes = getReminderBeforePray(context);
+    const [subuhHours, subuhMinutes] = parseTime(tomorrowSchedule.subuh);
+    tomorrowDate.setHours(subuhHours, subuhMinutes, 0, 0);
 
     const tick = async () => {
+      if (getToday() !== loadedDate) {
+        if (activeInterval) {
+          clearInterval(activeInterval);
+        }
+        getSholatTime(getToday());
+        return;
+      }
+
       const now = new Date();
-      const [subuhHours, subuhMinutes] = tomorrowSchedule.subuh
-        .split(":")
-        .map(Number);
-      tomorrowDate.setHours(subuhHours, subuhMinutes, 0, 0);
       const remainingTime = tomorrowDate.getTime() - now.getTime();
       const remainingMinutes = Math.ceil(remainingTime / (1000 * 60));
+
+      if (remainingTime < -60 * 1000) {
+        if (activeInterval) {
+          clearInterval(activeInterval);
+        }
+        getSholatTime(getToday());
+        return;
+      }
 
       if (
         reminderMinutes > 0 &&
@@ -472,13 +536,15 @@ export function activate(context: vscode.ExtensionContext) {
       }
 
       if (remainingTime <= 0) {
-        if (activeInterval) {clearInterval(activeInterval);}
+        if (activeInterval) {
+          clearInterval(activeInterval);
+        }
         await triggerPrayerAlert(PrayName.Subuh, tomorrowSchedule.subuh);
       } else {
         updateStatusBarForCurrentTick(
           tomorrowDate,
           { name: PrayName.Subuh, time: tomorrowSchedule.subuh },
-          tomorrowSchedule,
+          todaySchedule,
           remainingTime,
           lokasi
         );
