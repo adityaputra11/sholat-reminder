@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.1] - 2026-12-31
+
+- **Fix: Handle exact prayer time boundary (`>=`) for Dzuhur/Ashar/Isya countdown (#50, #51)**
+- **Security: Resolve all 164 dependency vulnerabilities (`axios` 1.22.0, updated tooling, 0 CVEs)**
+
 ## [1.2.0] - 2026-01-30
 
 - **Fix: Cleanup test command and fix search command typos**
