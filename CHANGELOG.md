@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0] - 2026-12-31
+
+- **Feat: Revamped Status Bar & Click Quick Menu** — klik status bar langsung membuka menu jadwal sholat lengkap, checklist harian, dan aksi cepat tanpa perlu hover
+- **Feat: In-Prayer Status Window** — menampilkan status `Waktu [Sholat]` selama 10 menit pertama setelah adzan sebelum lanjut hitung mundur sholat berikutnya
+- **Feat: Daily Prayer Checklist** — tandai sholat harian langsung dari sidebar Activity Bar maupun Quick Menu
+- **Feat: Mizan Editorial Alert Theme** — tema pengingat layar penuh bergaya editorial kertas hangat/gelap dengan tombol `Sudah Sholat ✓` dan `Tunda 5 Menit`
+- **Feat: Native VS Code Settings (`sholatReminder.*`)** — Mode Fokus (Do Not Disturb), koreksi menit (`minuteOffset`), tema alert, dan durasi status masuk waktu sholat
+- **Feat: Offline Schedule Cache** — fallback otomatis ke jadwal tersimpan saat offline atau API tidak terjangkau
+- **Docs: Fix retired Shields.io Marketplace badge in README**
+
 ## [1.2.1] - 2026-12-31
 
 - **Fix: Handle exact prayer time boundary (`>=`) for Dzuhur/Ashar/Isya countdown (#50, #51)**

@@ -4,7 +4,7 @@
   "icon": "media/icon.png",
   "license": "SEE LICENSE IN LICENSE.md",
   "description": "",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "author": "Aditya Putra Pratama",
   "publisher": "AdityaPutraPratama",
   "engines": {
@@ -71,8 +71,49 @@
       {
         "command": "extension.setReminderBeforePray",
         "title": "Sholat Reminder: Set Reminder Before Pray"
+      },
+      {
+        "command": "extension.showSholatQuickMenu",
+        "title": "Sholat Reminder: Open Quick Menu"
+      },
+      {
+        "command": "extension.toggleDoNotDisturb",
+        "title": "Sholat Reminder: Toggle Focus / Do Not Disturb Mode"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Sholat Reminder",
+      "properties": {
+        "sholatReminder.doNotDisturb": {
+          "type": "boolean",
+          "default": false,
+          "description": "Senyapkan popup pengingat saat sedang fokus/meeting (status bar tetap berjalan)."
+        },
+        "sholatReminder.alertTheme": {
+          "type": "string",
+          "enum": [
+            "mizan-editorial",
+            "glassmorphism"
+          ],
+          "default": "mizan-editorial",
+          "description": "Tema tampilan layar penuh saat waktu sholat tiba."
+        },
+        "sholatReminder.minuteOffset": {
+          "type": "number",
+          "default": 0,
+          "minimum": -15,
+          "maximum": 15,
+          "description": "Koreksi menit jadwal sholat (misal +2 atau -2 menit sesuai masjid setempat)."
+        },
+        "sholatReminder.inPrayerWindowMinutes": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Durasi (menit) menampilkan status 'Waktu [Sholat]' di status bar setelah adzan sebelum lanjut hitung mundur sholat berikutnya."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:build": "vsce package",

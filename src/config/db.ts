@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { Schedule } from "../model/pray.model";
 
 export type Country = {
   name: string;
@@ -18,6 +19,90 @@ export type CityState = {
   latitude: string;
   longitude: string;
 };
+
+export type AlertTheme = "mizan-editorial" | "glassmorphism";
+
+export interface SholatSettings {
+  doNotDisturb: boolean;
+  alertTheme: AlertTheme;
+  minuteOffset: number;
+  inPrayerWindowMinutes: number;
+}
+
+type CachedScheduleEntry = {
+  date: string;
+  schedule: Schedule;
+};
+
+export function getSettings(): SholatSettings {
+  const cfg = vscode.workspace.getConfiguration("sholatReminder");
+  return {
+    doNotDisturb: cfg.get<boolean>("doNotDisturb", false),
+    alertTheme: cfg.get<AlertTheme>("alertTheme", "mizan-editorial"),
+    minuteOffset: cfg.get<number>("minuteOffset", 0),
+    inPrayerWindowMinutes: cfg.get<number>("inPrayerWindowMinutes", 10),
+  };
+}
+
+export async function toggleDoNotDisturb(): Promise<boolean> {
+  const cfg = vscode.workspace.getConfiguration("sholatReminder");
+  const next = !cfg.get<boolean>("doNotDisturb", false);
+  await cfg.update("doNotDisturb", next, vscode.ConfigurationTarget.Global);
+  return next;
+}
+
+export function saveCachedSchedule(
+  context: vscode.ExtensionContext,
+  date: string,
+  schedule: Schedule
+): Thenable<void> {
+  return context.globalState.update("cachedSchedule", {
+    date,
+    schedule,
+  } satisfies CachedScheduleEntry);
+}
+
+export function getCachedSchedule(
+  context: vscode.ExtensionContext
+): CachedScheduleEntry | undefined {
+  return context.globalState.get<CachedScheduleEntry>("cachedSchedule");
+}
+
+export function getCheckedPrayers(
+  context: vscode.ExtensionContext,
+  date: string
+): string[] {
+  return context.globalState.get<string[]>(`checkedPrayers:${date}`, []);
+}
+
+export async function togglePrayerChecked(
+  context: vscode.ExtensionContext,
+  date: string,
+  prayerName: string
+): Promise<string[]> {
+  const key = `checkedPrayers:${date}`;
+  const current = context.globalState.get<string[]>(key, []);
+  const next = current.includes(prayerName)
+    ? current.filter((p) => p !== prayerName)
+    : [...current, prayerName];
+  await context.globalState.update(key, next);
+  return next;
+}
+
+export async function markPrayerChecked(
+  context: vscode.ExtensionContext,
+  date: string,
+  prayerName: string
+): Promise<string[]> {
+  const key = `checkedPrayers:${date}`;
+  const current = context.globalState.get<string[]>(key, []);
+  if (current.includes(prayerName)) {
+    return current;
+  }
+  const next = [...current, prayerName];
+  await context.globalState.update(key, next);
+  return next;
+}
 
 export function saveCityID(
   context: vscode.ExtensionContext,
@@ -98,7 +183,7 @@ export function getCityState(
 export function getReminderBeforePray(
   context: vscode.ExtensionContext
 ): number {
-  return context.globalState.get("reminderMinutes", 0); // default to 0 (no reminder)
+  return context.globalState.get("reminderMinutes", 0);
 }
 
 export function setReminderBeforePray(

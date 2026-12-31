@@ -7,4 +7,7 @@ export const Command = {
   TOGGLE_CITY_NAME: "extension.toogleCityName",
   REFRESH: "extension.refreshSholatSchedule",
   SET_REMINDER_BEFORE_PRAY: "extension.setReminderBeforePray",
+  SHOW_QUICK_MENU: "extension.showSholatQuickMenu",
+  TOGGLE_DND: "extension.toggleDoNotDisturb",
+  TOGGLE_PRAYER_CHECK: "extension.togglePrayerCheck",
 };
