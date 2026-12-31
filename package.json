@@ -89,18 +89,21 @@
     "@types/mocha": "^10.0.10",
     "@types/node": "^25.0.7",
     "@types/vscode": "^1.92.0",
-    "@typescript-eslint/eslint-plugin": "^8.53.0",
-    "@typescript-eslint/parser": "^8.53.0",
-    "@vscode/test-cli": "^0.0.12",
-    "@vscode/test-electron": "^2.5.2",
-    "@vscode/vsce": "^3.7.1",
-    "esbuild": "^0.27.2",
-    "eslint": "^9.39.2",
-    "typescript": "^5.9.3",
-    "vscode-test": "^1.6.1"
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
+    "@typescript-eslint/parser": "^8.79.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
-    "axios": "^1.13.2",
+    "axios": "^1.22.0",
     "country-state-city": "^3.2.1"
+  },
+  "overrides": {
+    "glob": "^15.0.14",
+    "minimatch": "^11.0.31"
   }
 }
